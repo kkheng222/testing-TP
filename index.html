@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+  <title>Temasek Polytechnic — Creating Tomorrow</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --red:        #C8102E;
+      --red-glow:   rgba(200,16,46,0.45);
+      --red-soft:   rgba(200,16,46,0.15);
+      --glass:      rgba(255,255,255,0.07);
+      --glass-b:    rgba(255,255,255,0.13);
+      --glass-str:  rgba(255,255,255,0.18);
+      --text:       #FFFFFF;
+      --text-dim:   rgba(255,255,255,0.55);
+      --text-faint: rgba(255,255,255,0.28);
+      --border:     rgba(255,255,255,0.14);
+      --radius-lg:  20px;
+      --radius-md:  12px;
+      --radius-sm:  8px;
+    }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      color: var(--text);
+      background: transparent;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      user-select: none;
+    }
+
+    /* ══════════════════════════════
+       ANIMATED PARTICLE CANVAS BG
+       (transparent — shows through the LCD)
+    ══════════════════════════════ */
+    #canvas {
+      position: fixed; inset: 0;
+      pointer-events: none; z-index: 0;
+    }
+
+    /* Ambient red glow orbs */
+    .orb {
+      position: fixed; border-radius: 50%;
+      filter: blur(90px); pointer-events: none; z-index: 0;
+      animation: drift 12s ease-in-out infinite alternate;
+    }
+    .orb-1 {
+      width: 420px; height: 420px;
+      background: radial-gradient(circle, rgba(200,16,46,0.22) 0%, transparent 70%);
+      top: -80px; left: -60px;
+      animation-delay: 0s;
+    }
+    .orb-2 {
+      width: 340px; height: 340px;
+      background: radial-gradient(circle, rgba(200,16,46,0.14) 0%, transparent 70%);
+      bottom: -60px; right: -40px;
+      animation-delay: -4s;
+    }
+    .orb-3 {
+      width: 280px; height: 280px;
+      background: radial-gradient(circle, rgba(255,255,255,0.05) 0%, transparent 70%);
+      top: 40%; left: 60%;
+      animation-delay: -8s;
+    }
+    @keyframes drift {
+      0%   { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(30px, 20px) scale(1.08); }
+    }
+
+    /* Scanline overlay for LCD feel */
+    .scanlines {
+      position: fixed; inset: 0; pointer-events: none; z-index: 1;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 3px,
+        rgba(0,0,0,0.03) 3px,
+        rgba(0,0,0,0.03) 4px
+      );
+    }
+
+    /* ══════════════════════════════
+       LAYOUT SHELL
+    ══════════════════════════════ */
+    #app {
+      position: fixed; inset: 0; z-index: 10;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      grid-template-columns: 1fr;
+      padding: 24px;
+      gap: 20px;
+    }
+
+    /* ══════════════════════════════
+       HEADER BAR
+    ══════════════════════════════ */
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 18px 28px;
+      background: var(--glass);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.04) inset,
+                  0 8px 32px rgba(0,0,0,0.25);
+    }
+    .logo {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800; font-size: 1.25rem;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      text-shadow: 0 0 20px rgba(255,255,255,0.3);
+    }
+    .logo-t { color: var(--red); text-shadow: 0 0 24px var(--red-glow); }
+
+    .header-right {
+      display: flex; align-items: center; gap: 20px;
+    }
+    .tagline {
+      font-size: 0.72rem; letter-spacing: 0.2em; text-transform: uppercase;
+      color: var(--text-faint);
+    }
+    .clock {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.1rem; font-weight: 700;
+      color: var(--text-dim);
+      min-width: 70px; text-align: right;
+    }
+
+    /* ══════════════════════════════
+       MAIN CONTENT AREA
+    ══════════════════════════════ */
+    main {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 20px;
+      min-height: 0;
+    }
+
+    /* ── LEFT NAV PANEL ── */
+    .nav-panel {
+      display: flex; flex-direction: column; gap: 10px;
+      padding: 24px 20px;
+      background: var(--glass);
+      backdrop-filter: blur(24px) saturate(160%);
+      -webkit-backdrop-filter: blur(24px) saturate(160%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.04) inset,
+                  0 8px 32px rgba(0,0,0,0.2);
+    }
+    .nav-label {
+      font-size: 0.65rem; letter-spacing: 0.22em; text-transform: uppercase;
+      color: var(--text-faint); margin-bottom: 6px; padding: 0 8px;
+    }
+    .nav-btn {
+      display: flex; align-items: center; gap: 14px;
+      padding: 16px 18px;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-dim);
+      font-family: 'Inter', sans-serif;
+      font-size: 0.88rem; font-weight: 500;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      text-align: left;
+      min-height: 56px;
+    }
+    .nav-btn:hover {
+      background: var(--glass-b);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .nav-btn.active {
+      background: var(--red-soft);
+      border-color: rgba(200,16,46,0.4);
+      color: var(--text);
+      box-shadow: 0 0 20px var(--red-glow), 0 0 0 1px rgba(200,16,46,0.2) inset;
+    }
+    .nav-icon { font-size: 1.3rem; flex-shrink: 0; width: 28px; text-align: center; }
+    .nav-btn-text { flex: 1; }
+    .nav-btn-title { display: block; font-weight: 600; font-size: 0.87rem; }
+    .nav-btn-sub   { display: block; font-size: 0.7rem; color: var(--text-faint); margin-top: 2px; }
+    .nav-btn.active .nav-btn-sub { color: rgba(255,255,255,0.45); }
+
+    .nav-divider {
+      height: 1px; background: var(--border);
+      margin: 6px 0;
+    }
+
+    /* ── CONTENT PANEL ── */
+    .content-panel {
+      position: relative;
+      background: var(--glass);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.04) inset,
+                  0 8px 32px rgba(0,0,0,0.2);
+      overflow: hidden;
+    }
+
+    /* Tab Panes */
+    .pane {
+      position: absolute; inset: 0;
+      padding: 36px 40px;
+      opacity: 0; pointer-events: none;
+      transform: translateY(12px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(200,16,46,0.3) transparent;
+    }
+    .pane::-webkit-scrollbar { width: 4px; }
+    .pane::-webkit-scrollbar-thumb { background: rgba(200,16,46,0.3); border-radius: 2px; }
+    .pane.active {
+      opacity: 1; pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    /* Pane header */
+    .pane-eyebrow {
+      font-size: 0.68rem; letter-spacing: 0.22em; text-transform: uppercase;
+      color: var(--red); font-weight: 600;
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 12px;
+    }
+    .pane-eyebrow::before {
+      content: ''; display: block;
+      width: 20px; height: 2px;
+      background: var(--red);
+      box-shadow: 0 0 8px var(--red-glow);
+    }
+    .pane h2 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(1.6rem, 3vw, 2.4rem);
+      font-weight: 800; line-height: 1.1;
+      margin-bottom: 20px;
+      text-shadow: 0 2px 20px rgba(255,255,255,0.15);
+    }
+    .pane h2 em { font-style: normal; color: var(--red); text-shadow: 0 0 24px var(--red-glow); }
+    .pane p {
+      font-size: 0.9rem; line-height: 1.75;
+      color: var(--text-dim); max-width: 640px;
+    }
+
+    /* ── PANE: HOME ── */
+    .home-hero {
+      display: flex; flex-direction: column; justify-content: center;
+      height: 100%;
+    }
+    .home-stats {
+      display: flex; gap: 24px; flex-wrap: wrap; margin-top: 36px;
+    }
+    .stat-glass {
+      flex: 1; min-width: 120px;
+      padding: 22px 20px;
+      background: var(--glass-b);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      text-align: center;
+      backdrop-filter: blur(8px);
+      transition: box-shadow 0.25s;
+    }
+    .stat-glass:hover {
+      box-shadow: 0 0 24px var(--red-glow);
+      border-color: rgba(200,16,46,0.35);
+    }
+    .stat-glass .num {
+      font-family: 'Syne', sans-serif;
+      font-size: 2rem; font-weight: 800;
+      color: var(--text);
+      text-shadow: 0 0 16px rgba(255,255,255,0.25);
+    }
+    .stat-glass .lbl {
+      font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--text-faint); margin-top: 4px;
+    }
+    .home-actions { display: flex; gap: 14px; margin-top: 36px; flex-wrap: wrap; }
+    .btn-red {
+      padding: 16px 32px; border-radius: var(--radius-sm);
+      background: var(--red); color: #fff;
+      font-family: 'Inter', sans-serif; font-weight: 700;
+      font-size: 0.88rem; letter-spacing: 0.07em; text-transform: uppercase;
+      border: none; cursor: pointer;
+      box-shadow: 0 0 28px var(--red-glow);
+      transition: box-shadow 0.2s, transform 0.15s;
+    }
+    .btn-red:active { transform: scale(0.96); }
+    .btn-red:hover  { box-shadow: 0 0 48px var(--red-glow); }
+    .btn-outline {
+      padding: 16px 32px; border-radius: var(--radius-sm);
+      background: var(--glass-b); color: var(--text);
+      font-family: 'Inter', sans-serif; font-weight: 600;
+      font-size: 0.88rem; letter-spacing: 0.07em; text-transform: uppercase;
+      border: 1px solid var(--glass-str); cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: background 0.2s, border-color 0.2s, transform 0.15s;
+    }
+    .btn-outline:active { transform: scale(0.96); }
+    .btn-outline:hover  { background: var(--glass-str); border-color: rgba(255,255,255,0.3); }
+
+    /* ── PANE: VIDEO ── */
+    .video-wrap {
+      position: relative; width: 100%; max-width: 800px;
+      aspect-ratio: 16/9; border-radius: var(--radius-md); overflow: hidden;
+      border: 1px solid var(--glass-str);
+      box-shadow: 0 0 48px rgba(200,16,46,0.18), 0 16px 48px rgba(0,0,0,0.35);
+      margin-top: 24px;
+    }
+    .video-wrap iframe {
+      position: absolute; inset: 0; width: 100%; height: 100%; border: 0;
+    }
+    .video-note {
+      margin-top: 16px; font-size: 0.78rem;
+      color: var(--text-faint); letter-spacing: 0.04em;
+    }
+
+    /* ── PANE: SCHOOLS ── */
+    .schools-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px; margin-top: 24px;
+    }
+    .school-tile {
+      padding: 22px 20px;
+      background: var(--glass-b);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: all 0.25s ease;
+      position: relative; overflow: hidden;
+    }
+    .school-tile::before {
+      content: ''; position: absolute;
+      top: 0; left: 0; right: 0; height: 2px;
+      background: var(--red);
+      transform: scaleX(0); transform-origin: left;
+      transition: transform 0.3s ease;
+    }
+    .school-tile:hover::before,
+    .school-tile:focus::before { transform: scaleX(1); }
+    .school-tile:hover {
+      background: rgba(255,255,255,0.11);
+      border-color: rgba(255,255,255,0.22);
+      box-shadow: 0 0 24px rgba(200,16,46,0.12);
+      transform: translateY(-3px);
+    }
+    .school-tile:active { transform: translateY(0) scale(0.97); }
+    .school-emoji { font-size: 1.8rem; margin-bottom: 12px; display: block; }
+    .school-name  {
+      font-family: 'Syne', sans-serif;
+      font-size: 0.92rem; font-weight: 700; margin-bottom: 6px;
+    }
+    .school-desc  { font-size: 0.75rem; color: var(--text-faint); line-height: 1.55; }
+    .school-count {
+      display: inline-block; margin-top: 10px;
+      font-size: 0.65rem; letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--red); font-weight: 700;
+      padding: 3px 8px; border-radius: 20px;
+      background: var(--red-soft); border: 1px solid rgba(200,16,46,0.2);
+    }
+
+    /* ── PANE: WHY TP ── */
+    .why-grid {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 16px; margin-top: 24px;
+    }
+    .why-card {
+      padding: 28px 24px;
+      background: var(--glass-b);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      transition: border-color 0.25s, box-shadow 0.25s;
+    }
+    .why-card:hover {
+      border-color: rgba(200,16,46,0.35);
+      box-shadow: 0 0 24px rgba(200,16,46,0.12);
+    }
+    .why-n {
+      font-family: 'Syne', sans-serif;
+      font-size: 2.2rem; font-weight: 800;
+      color: rgba(255,255,255,0.06); line-height: 1;
+      margin-bottom: 8px;
+    }
+    .why-title { font-weight: 700; font-size: 0.95rem; margin-bottom: 8px; }
+    .why-text  { font-size: 0.8rem; color: var(--text-faint); line-height: 1.65; }
+
+    /* ── PANE: CAMPUS ── */
+    .campus-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-rows: auto auto;
+      gap: 14px; margin-top: 24px;
+    }
+    .campus-card {
+      padding: 24px 20px;
+      background: var(--glass-b);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      transition: all 0.25s;
+    }
+    .campus-card:hover {
+      border-color: rgba(255,255,255,0.22);
+      box-shadow: 0 0 20px rgba(0,0,0,0.2);
+      transform: translateY(-2px);
+    }
+    .campus-card.wide { grid-column: span 2; }
+    .campus-tag {
+      font-size: 0.65rem; letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--red); font-weight: 700; margin-bottom: 8px;
+    }
+    .campus-title { font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 700; margin-bottom: 6px; }
+    .campus-desc  { font-size: 0.78rem; color: var(--text-faint); line-height: 1.6; }
+
+    /* ══════════════════════════════
+       FOOTER / TOUCH PROMPT
+    ══════════════════════════════ */
+    footer {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 28px;
+      background: var(--glass);
+      backdrop-filter: blur(24px) saturate(160%);
+      -webkit-backdrop-filter: blur(24px) saturate(160%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.04) inset;
+    }
+    .footer-left { font-size: 0.75rem; color: var(--text-faint); }
+    .touch-prompt {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 0.75rem; color: var(--text-faint);
+      animation: pulse-prompt 2.5s ease-in-out infinite;
+    }
+    @keyframes pulse-prompt {
+      0%, 100% { opacity: 0.45; }
+      50%       { opacity: 1; }
+    }
+    .touch-icon {
+      font-size: 1.1rem;
+      animation: bounce-icon 2.5s ease-in-out infinite;
+    }
+    @keyframes bounce-icon {
+      0%, 100% { transform: translateY(0); }
+      50%       { transform: translateY(-3px); }
+    }
+    .footer-right { font-size: 0.72rem; color: var(--red); font-weight: 600; letter-spacing: 0.1em; }
+
+    /* ══════════════════════════════
+       TOUCH RIPPLE EFFECT
+    ══════════════════════════════ */
+    .ripple {
+      position: fixed; border-radius: 50%;
+      background: rgba(200,16,46,0.25);
+      pointer-events: none; z-index: 9999;
+      transform: scale(0); opacity: 1;
+      animation: ripple-anim 0.55s ease-out forwards;
+    }
+    @keyframes ripple-anim {
+      to { transform: scale(6); opacity: 0; }
+    }
+
+    /* ══════════════════════════════
+       REDUCED MOTION
+    ══════════════════════════════ */
+    @media (prefers-reduced-motion: reduce) {
+      .orb, .touch-prompt, .touch-icon { animation: none !important; }
+      .pane { transition: opacity 0.15s ease !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Ambient orbs -->
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="orb orb-3"></div>
+
+<!-- Scanline texture -->
+<div class="scanlines"></div>
+
+<!-- Particle canvas -->
+<canvas id="canvas"></canvas>
+
+<!-- ══ APP SHELL ══ -->
+<div id="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <span class="logo-t">T</span>emasek Polytechnic
+    </div>
+    <div class="header-right">
+      <span class="tagline">Est. 1990 · Singapore · Ministry of Education</span>
+      <div class="clock" id="clock">00:00</div>
+    </div>
+  </header>
+
+  <!-- MAIN -->
+  <main>
+
+    <!-- LEFT NAV -->
+    <nav class="nav-panel">
+      <div class="nav-label">Explore</div>
+
+      <button class="nav-btn active" data-tab="home" onclick="switchTab('home')">
+        <span class="nav-icon">￼</span>
+        <span class="nav-btn-text">
+          <span class="nav-btn-title">Welcome</span>
+          <span class="nav-btn-sub">About TP</span>
+        </span>
+      </button>
+
+      <button class="nav-btn" data-tab="video" onclick="switchTab('video')">
+        <span class="nav-icon">￼</span>
+        <span class="nav-btn-text">
+          <span class="nav-btn-title">Watch</span>
+          <span class="nav-btn-sub">Campus video</span>
+        </span>
+      </button>
+
+      <button class="nav-btn" data-tab="schools" onclick="switchTab('schools')">
+        <span class="nav-icon">￼</span>
+        <span class="nav-btn-text">
+          <span class="nav-btn-title">Our Schools</span>
+          <span class="nav-btn-sub">6 schools · 36 diplomas</span>
+        </span>
+      </button>
+
+      <button class="nav-btn" data-tab="why" onclick="switchTab('why')">
+        <span class="nav-icon">￼</span>
+        <span class="nav-btn-text">
+          <span class="nav-btn-title">Why TP?</span>
+          <span class="nav-btn-sub">Reasons to join</span>
+        </span>
+      </button>
+
+      <button class="nav-btn" data-tab="campus" onclick="switchTab('campus')">
+        <span class="nav-icon">￼</span>
+        <span class="nav-btn-text">
+          <span class="nav-btn-title">Campus Life</span>
+          <span class="nav-btn-sub">30 ha green campus</span>
+        </span>
+      </button>
+
+      <div class="nav-divider"></div>
+
+      <button class="nav-btn" onclick="window.open('https://www.tp.edu.sg','_blank')">
+        <span class="nav-icon">￼</span>
+        <span class="nav-btn-text">
+          <span class="nav-btn-title">Visit tp.edu.sg</span>
+          <span class="nav-btn-sub">Apply online</span>
+        </span>
+      </button>
+    </nav>
+
+    <!-- CONTENT PANEL -->
+    <div class="content-panel">
+
+      <!-- PANE: HOME -->
+      <div class="pane active" id="pane-home">
+        <div class="home-hero">
+          <p class="pane-eyebrow">Temasek Polytechnic · Creating Tomorrow</p>
+          <h2>Shape your future.<br/>Start <em>here.</em></h2>
+          <p>
+            One of Singapore's leading polytechnics, Temasek Polytechnic offers 36 full-time
+            diploma programmes across 6 schools — blending real-world industry experience
+            with hands-on learning from day one.
+          </p>
+
+          <div class="home-stats">
+            <div class="stat-glass">
+              <div class="num">36</div>
+              <div class="lbl">Full-Time Diplomas</div>
+            </div>
+            <div class="stat-glass">
+              <div class="num">6</div>
+              <div class="lbl">Schools</div>
+            </div>
+            <div class="stat-glass">
+              <div class="num">30ha</div>
+              <div class="lbl">Green Campus</div>
+            </div>
+            <div class="stat-glass">
+              <div class="num">1990</div>
+              <div class="lbl">Established</div>
+            </div>
+          </div>
+
+          <div class="home-actions">
+            <button class="btn-red" onclick="switchTab('video')">￼ Watch Our Story</button>
+            <button class="btn-outline" onclick="switchTab('schools')">Explore Schools</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANE: VIDEO -->
+      <div class="pane" id="pane-video">
+        <p class="pane-eyebrow">Our Story</p>
+        <h2>See TP in <em>action.</em></h2>
+        <p>Get a feel for campus life, student projects, and what it truly means to study at Temasek Polytechnic.</p>
+        <div class="video-wrap">
+          <iframe
+            id="yt-iframe"
+            src="about:blank"
+            data-src="https://www.youtube.com/embed/VoRBd4XJEBE?rel=0&modestbranding=1&autoplay=0"
+            title="Temasek Polytechnic — Creating Tomorrow"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen>
+          </iframe>
+        </div>
+        <p class="video-note">Temasek Polytechnic Official Campus Experience · tap to play</p>
+      </div>
+
+      <!-- PANE: SCHOOLS -->
+      <div class="pane" id="pane-schools">
+        <p class="pane-eyebrow">Six Schools, Endless Paths</p>
+        <h2>Find your <em>discipline.</em></h2>
+        <div class="schools-grid">
+          <div class="school-tile">
+            <span class="school-emoji">￼</span>
+            <div class="school-name">Applied Science</div>
+            <p class="school-desc">Food science, biomedical & pharmaceutical science — building a healthier world.</p>
+            <span class="school-count">5 Diplomas</span>
+          </div>
+          <div class="school-tile">
+            <span class="school-emoji">￼</span>
+            <div class="school-name">Business</div>
+            <p class="school-desc">FinTech, digital marketing, law, logistics — ready for a digital-first economy.</p>
+            <span class="school-count">8 Diplomas</span>
+          </div>
+          <div class="school-tile">
+            <span class="school-emoji">￼</span>
+            <div class="school-name">Design</div>
+            <p class="school-desc">Interior architecture, digital film, product design — creativity meets industry.</p>
+            <span class="school-count">5 Diplomas</span>
+          </div>
+          <div class="school-tile">
+            <span class="school-emoji">￼</span>
+            <div class="school-name">Engineering</div>
+            <p class="school-desc">Mechatronics, aerospace, clean energy — industry projects from day one.</p>
+            <span class="school-count">9 Diplomas</span>
+          </div>
+          <div class="school-tile">
+            <span class="school-emoji">￼</span>
+            <div class="school-name">Humanities & Social Sci.</div>
+            <p class="school-desc">Social work, psychology, early childhood — programmes built on empathy.</p>
+            <span class="school-count">4 Diplomas</span>
+          </div>
+          <div class="school-tile">
+            <span class="school-emoji">￼</span>
+            <div class="school-name">Informatics & IT</div>
+            <p class="school-desc">Cybersecurity, AI, game dev — driving Singapore's Smart Nation goals.</p>
+            <span class="school-count">5 Diplomas</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANE: WHY TP -->
+      <div class="pane" id="pane-why">
+        <p class="pane-eyebrow">Why Choose TP</p>
+        <h2>Education that brings life<br/>to <em>learning.</em></h2>
+        <div class="why-grid">
+          <div class="why-card">
+            <div class="why-n">01</div>
+            <div class="why-title">Industry-Embedded Learning</div>
+            <p class="why-text">Work on real projects with industry partners from your first semester. TP's Learning Enterprises and pilot plants are unlike any classroom.</p>
+          </div>
+          <div class="why-card">
+            <div class="why-n">02</div>
+            <div class="why-title">Innovation at Scale</div>
+            <p class="why-text">Singapore's first Chemical Pilot Plant in a polytechnic. Students compete at WorldSkills, Microsoft Imagine Cup, and international arenas.</p>
+          </div>
+          <div class="why-card">
+            <div class="why-n">03</div>
+            <div class="why-title">Pathways to University</div>
+            <p class="why-text">A TP diploma is a recognised springboard to local and overseas universities, with merit-based scholarships for top graduates.</p>
+          </div>
+          <div class="why-card">
+            <div class="why-n">04</div>
+            <div class="why-title">Lifelong Learning</div>
+            <p class="why-text">The Temasek SkillsFuture Academy supports learners at every career stage — from fresh diploma holders to mid-career professionals pivoting to new sectors.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANE: CAMPUS -->
+      <div class="pane" id="pane-campus">
+        <p class="pane-eyebrow">Campus Life</p>
+        <h2>30 hectares of space<br/>to <em>grow.</em></h2>
+        <div class="campus-grid">
+          <div class="campus-card wide">
+            <div class="campus-tag">￼ Location</div>
+            <div class="campus-title">21 Tampines Avenue 1, Singapore 529757</div>
+            <p class="campus-desc">Minutes from Tampines MRT. A lush, connected campus at the heart of Singapore's east — labs, studios, cafés, and green spaces all in one place.</p>
+          </div>
+          <div class="campus-card">
+            <div class="campus-tag">￼ Dining</div>
+            <div class="campus-title">Food & Social Spaces</div>
+            <p class="campus-desc">Multiple canteens, McDonald's and Subway — open to students, staff, and the public.</p>
+          </div>
+          <div class="campus-card">
+            <div class="campus-tag">￼ Student Life</div>
+            <div class="campus-title">60+ CCAs & Clubs</div>
+            <p class="campus-desc">From robotics to dance, student life at TP is rich with co-curricular opportunities.</p>
+          </div>
+          <div class="campus-card">
+            <div class="campus-tag">￼ Facilities</div>
+            <div class="campus-title">State-of-the-Art Labs</div>
+            <p class="campus-desc">Industry-standard equipment across all 6 schools — biodiesel pilot plants to media studios.</p>
+          </div>
+          <div class="campus-card wide">
+            <div class="campus-tag">￼ Events</div>
+            <div class="campus-title">TP Auditorium — 1,400 Seats</div>
+            <p class="campus-desc">Hosts graduations, concerts, public performances, and industry conferences throughout the year.</p>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content-panel -->
+  </main>
+
+  <!-- FOOTER -->
+  <footer>
+    <div class="footer-left">© 2026 Temasek Polytechnic · tp.edu.sg</div>
+    <div class="touch-prompt">
+      <span class="touch-icon">￼</span>
+      Touch the screen to explore
+    </div>
+    <div class="footer-right">Creating Tomorrow</div>
+  </footer>
+
+</div><!-- /app -->
+
+<script>
+  /* ── CLOCK ── */
+  function updateClock() {
+    const now = new Date();
+    const h = String(now.getHours()).padStart(2,'0');
+    const m = String(now.getMinutes()).padStart(2,'0');
+    document.getElementById('clock').textContent = h + ':' + m;
+  }
+  updateClock();
+  setInterval(updateClock, 10000);
+
+  /* ── TAB SWITCHING ── */
+  const TABS = ['home','video','schools','why','campus'];
+  let ytLoaded = false;
+
+  function switchTab(id) {
+    TABS.forEach(t => {
+      document.getElementById('pane-' + t).classList.toggle('active', t === id);
+      const btn = document.querySelector('[data-tab="' + t + '"]');
+      if (btn) btn.classList.toggle('active', t === id);
+    });
+
+    // Lazy-load YouTube iframe when video tab is first opened
+    if (id === 'video' && !ytLoaded) {
+      const iframe = document.getElementById('yt-iframe');
+      iframe.src = iframe.dataset.src;
+      ytLoaded = true;
+    }
+  }
+
+  /* ── TOUCH RIPPLE ── */
+  document.addEventListener('pointerdown', function(e) {
+    const r = document.createElement('div');
+    r.className = 'ripple';
+    const size = 60;
+    r.style.cssText =
+      'width:' + size + 'px;height:' + size + 'px;' +
+      'left:' + (e.clientX - size/2) + 'px;' +
+      'top:'  + (e.clientY - size/2) + 'px;';
+    document.body.appendChild(r);
+    setTimeout(() => r.remove(), 600);
+  });
+
+  /* ── PARTICLE CANVAS ── */
+  (function() {
+    const canvas = document.getElementById('canvas');
+    const ctx    = canvas.getContext('2d');
+    let W, H, particles;
+
+    function resize() {
+      W = canvas.width  = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener('resize', () => { resize(); init(); });
+
+    function randRange(a, b) { return a + Math.random() * (b - a); }
+
+    function init() {
+      const N = Math.floor((W * H) / 14000);
+      particles = Array.from({ length: N }, () => ({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: randRange(0.6, 2.2),
+        vx: randRange(-0.15, 0.15),
+        vy: randRange(-0.25, -0.05),
+        alpha: randRange(0.08, 0.35),
+        color: Math.random() < 0.25 ? '200,16,46' : '255,255,255'
+      }));
+    }
+    init();
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      particles.forEach(p => {
+        p.x += p.vx; p.y += p.vy;
+        if (p.y < -4)   { p.y = H + 4; p.x = Math.random() * W; }
+        if (p.x < -4)   p.x = W + 4;
+        if (p.x > W + 4) p.x = -4;
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(' + p.color + ',' + p.alpha + ')';
+        ctx.fill();
+      });
+      requestAnimationFrame(draw);
+    }
+    draw();
+  })();
+</script>
+</body>
+</html>
+
